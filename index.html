@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Новости</title>
+</head>
+<body>
+    <h1>Лента новостей</h1>
+
+    <p id="status">Подключение...</p>
+
+    <ul id="news"></ul>
+
+    <script>
+        const status = document.getElementById("status");
+        const news = document.getElementById("news");
+
+        const protocol = location.protocol === "https:"
+            ? "wss:" : "ws:";
+
+        const socket = new WebSocket(
+            `${protocol}//${location.host}/ws`
+        );
+
+        let timer;
+        let lastPong = Date.now();
+
+        socket.onopen = function () {
+            status.textContent = "Соединение установлено";
+            lastPong = Date.now();
+
+            timer = setInterval(() => {
+                if (Date.now() - lastPong > 15000) {
+                    status.textContent = "Сервер не отвечает";
+                    socket.close();
+                    return;
+                }
+
+                if (socket.readyState === WebSocket.OPEN) {
+                    socket.send("ping");
+                }
+            }, 5000);
+        };
+
+        socket.onmessage = function (event) {
+            if (event.data === "pong") {
+                lastPong = Date.now();
+                console.log("Сервер доступен");
+                return;
+            }
+
+            const data = JSON.parse(event.data);
+
+            const item = document.createElement("li");
+            item.textContent = data.message;
+
+            news.prepend(item);
+        };
+
+        socket.onclose = function () {
+            status.textContent = "Соединение закрыто";
+            clearInterval(timer);
+        };
+
+        socket.onerror = function () {
+            status.textContent = "Ошибка соединения";
+        };
+    </script>
+</body>
+</html>
